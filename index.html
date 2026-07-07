@@ -1,0 +1,899 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Teacher Portal — Homework & Parent Communication</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+
+  <!-- SheetJS for Excel parsing -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+</head>
+<body>
+  <!-- ============ TOAST CONTAINER ============ -->
+  <div id="toastContainer" class="toast-container"></div>
+
+  <!-- ============ LOGIN SCREEN ============ -->
+  <div id="loginScreen" class="screen login-screen">
+    <div class="login-card">
+      <div class="login-icon">
+        <svg width="48" height="48" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect x="4" y="8" width="40" height="32" rx="4" fill="currentColor" opacity="0.9"/>
+          <path d="M14 18H34" stroke="white" stroke-width="2.5" stroke-linecap="round"/>
+          <path d="M14 26H28" stroke="white" stroke-width="2.5" stroke-linecap="round"/>
+          <path d="M14 34H22" stroke="white" stroke-width="2.5" stroke-linecap="round"/>
+          <circle cx="36" cy="34" r="7" fill="#22c55e" stroke="white" stroke-width="2"/>
+          <path d="M34 34l1.5 1.5L39 31" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <h1>Teacher Portal</h1>
+      <p class="login-subtitle">Homework &amp; Parent Communication</p>
+      <p class="login-description">Sign in with your school Google account. We'll also use this to send emails to parents on your behalf.</p>
+      <button id="googleSignInBtn" class="btn btn-google">
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M19.6 10.227C19.6 9.518 19.536 8.837 19.418 8.182H10V12.05H15.382C15.1506 13.3 14.4458 14.359 13.386 15.068V17.578H16.618C18.509 15.836 19.6 13.273 19.6 10.227Z" fill="#4285F4"/>
+          <path d="M10 20C12.7 20 14.964 19.104 16.618 17.578L13.386 15.068C12.491 15.668 11.346 16.023 10 16.023C7.395 16.023 5.191 14.263 4.404 11.9H1.064V14.491C2.709 17.759 6.092 20 10 20Z" fill="#34A853"/>
+          <path d="M4.404 11.9C4.204 11.3 4.091 10.659 4.091 10C4.091 9.341 4.204 8.7 4.404 8.1V5.509H1.064C0.384 6.859 0 8.386 0 10C0 11.614 0.384 13.141 1.064 14.491L4.404 11.9Z" fill="#FBBC05"/>
+          <path d="M10 3.977C11.468 3.977 12.786 4.482 13.823 5.473L16.691 2.605C14.959 0.991 12.7 0 10 0C6.092 0 2.709 2.241 1.064 5.509L4.404 8.1C5.191 5.737 7.395 3.977 10 3.977Z" fill="#E94235"/>
+        </svg>
+        Sign in with Google
+      </button>
+      <p class="login-footer">Only authorized school staff can access this system.</p>
+    </div>
+  </div>
+
+  <!-- ============ MAIN DASHBOARD ============ -->
+  <div id="dashboardScreen" class="screen dashboard-screen" style="display: none;">
+    <!-- Header -->
+    <header class="dashboard-header">
+      <div class="header-left">
+        <h1 class="header-title"><a href="#" id="homeLink">📋 Teacher Portal</a></h1>
+        <span class="header-badge">Homework Tracker</span>
+      </div>
+      <div class="header-right">
+        <button id="adminToggleBtn" class="btn btn-outline" title="Admin panel" style="display:none;">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          </svg>
+          Admin
+        </button>
+        <button id="teachersToggleBtn" class="btn btn-outline" title="Manage teachers">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+          </svg>
+          Teachers
+        </button>
+        <button id="logToggleBtn" class="btn btn-outline" title="Email log">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/>
+          </svg>
+          Emails
+        </button>
+        <div class="user-info">
+          <img id="userAvatar" class="user-avatar" src="" alt="Avatar">
+          <span id="userEmail" class="user-email"></span>
+        </div>
+        <button id="logoutBtn" class="btn btn-outline" title="Sign out">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+            <polyline points="16 17 21 12 16 7"/>
+            <line x1="21" y1="12" x2="9" y2="12"/>
+          </svg>
+          Sign Out
+        </button>
+      </div>
+    </header>
+
+    <!-- ============ DASHBOARD VIEW ============ -->
+    <div id="dashboardView">
+      <main class="dashboard-content">
+        <!-- Stats Bar -->
+        <div class="stats-bar">
+          <div class="stat-card">
+            <span class="stat-label">Classes</span>
+            <span id="totalClasses" class="stat-value">0</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Total Students</span>
+            <span id="totalStudents" class="stat-value">0</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Pending Homework</span>
+            <span id="pendingHomework" class="stat-value">0</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Overdue</span>
+            <span id="overdueHomework" class="stat-value">0</span>
+          </div>
+        </div>
+
+        <!-- Loading State -->
+        <div id="loadingState" class="loading-state">
+          <div class="spinner"></div>
+          <p>Loading your classes...</p>
+        </div>
+
+        <!-- Empty State -->
+        <div id="emptyState" class="empty-state" style="display: none;">
+          <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.4">
+            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+            <line x1="8" y1="7" x2="16" y2="7"/>
+            <line x1="8" y1="11" x2="14" y2="11"/>
+          </svg>
+          <h3>No Classes Yet</h3>
+          <p>Create your first class to start tracking homework and communicating with parents.</p>
+          <button id="emptyCreateClassBtn" class="btn btn-primary">+ Create Class</button>
+        </div>
+
+        <!-- Error State -->
+        <div id="errorState" class="error-state" style="display: none;">
+          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"/>
+            <line x1="12" y1="8" x2="12" y2="12"/>
+            <line x1="12" y1="16" x2="12.01" y2="16"/>
+          </svg>
+          <h3>Something went wrong</h3>
+          <p id="errorMessage">An error occurred while loading data.</p>
+          <button id="retryBtn" class="btn btn-primary">Retry</button>
+        </div>
+
+        <!-- Class Grid -->
+        <div class="class-section" id="classSection" style="display: none;">
+          <div class="class-section-header">
+            <h2>Your Classes</h2>
+            <div class="admin-filter-bar" id="adminFilterBar" style="display:none;">
+              <label for="adminTeacherFilter">Teacher:</label>
+              <select id="adminTeacherFilter" class="form-select form-select-sm">
+                <option value="">All Teachers</option>
+              </select>
+            </div>
+            <button id="createClassBtn" class="btn btn-primary">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+              </svg>
+              New Class
+            </button>
+          </div>
+          <div id="classGrid" class="class-grid"></div>
+        </div>
+      </main>
+    </div>
+
+    <!-- ============ TEACHERS VIEW ============ -->
+    <div id="teachersView" style="display: none;">
+      <main class="manage-content">
+        <div class="manage-header">
+          <h2>Manage Teachers</h2>
+          <button id="backFromTeachersBtn" class="btn btn-outline">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/>
+            </svg>
+            Back to Dashboard
+          </button>
+        </div>
+
+        <div id="teacherAddSection" class="add-student-form">
+          <h3>Add Authorized Teacher</h3>
+          <p style="font-size:0.82rem;color:var(--color-text-secondary);margin-bottom:14px;line-height:1.5;">
+            Enter a teacher's email to grant them access, or use the bulk field below.
+          </p>
+          <div class="form-row" style="margin-bottom:14px;">
+            <div class="form-group">
+              <label for="teacherEmailInput">Email</label>
+              <input type="email" id="teacherEmailInput" class="form-input" placeholder="teacher@school.edu" autocomplete="off">
+            </div>
+            <button id="addTeacherBtn" class="btn btn-primary">Add Teacher</button>
+          </div>
+          <div class="form-row form-row-bulk">
+            <div class="form-group form-group-textarea">
+              <label for="teacherBulkInput">Bulk Add <span class="bulk-hint">— one email per line</span></label>
+              <textarea id="teacherBulkInput" class="form-textarea" placeholder="teacher1@school.edu&#10;teacher2@school.edu&#10;teacher3@school.edu" rows="4" spellcheck="false"></textarea>
+            </div>
+            <button id="addTeachersBulkBtn" class="btn btn-primary">Add Teachers</button>
+          </div>
+        </div>
+
+        <div class="student-list-section">
+          <div class="student-list-header">
+            <h3>Authorized Teachers</h3>
+            <span id="teacherCount" class="student-count-badge">0</span>
+          </div>
+          <div class="student-table-wrap">
+            <table class="student-table">
+              <thead>
+                <tr>
+                  <th>Email</th>
+                  <th style="width:60px;"></th>
+                </tr>
+              </thead>
+              <tbody id="teacherTableBody">
+                <tr>
+                  <td colspan="2" class="student-table-empty">No teachers added yet.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <!-- ============ EMAIL LOG VIEW ============ -->
+    <div id="logView" style="display: none;">
+      <main class="manage-content">
+        <div class="manage-header">
+          <h2>📧 Sent Emails</h2>
+          <button id="backFromLogBtn" class="btn btn-outline">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/>
+            </svg>
+            Back to Dashboard
+          </button>
+        </div>
+
+        <div class="student-list-section">
+          <div class="student-list-header">
+            <h3>Recent Email Activity</h3>
+            <span id="logCount" class="student-count-badge">0</span>
+          </div>
+          <div class="student-table-wrap">
+            <table class="student-table">
+              <thead>
+                <tr>
+                  <th>Subject</th>
+                  <th>Class</th>
+                  <th>Recipients</th>
+                  <th>Sent</th>
+                </tr>
+              </thead>
+              <tbody id="logTableBody">
+                <tr>
+                  <td colspan="4" class="student-table-empty">No emails sent yet.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <!-- ============ ADMIN VIEW ============ -->
+    <div id="adminView" style="display: none;">
+      <main class="manage-content">
+        <div class="manage-header">
+          <h2>🛡️ Admin Panel</h2>
+          <button id="backFromAdminBtn" class="btn btn-outline">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/>
+            </svg>
+            Back to Dashboard
+          </button>
+        </div>
+
+        <!-- Admin Tabs -->
+        <div class="admin-tabs tabs" style="margin-bottom:24px;">
+          <button class="admin-tab tab active" data-admin-tab="templates">📚 Class Templates</button>
+          <button class="admin-tab tab" data-admin-tab="emailtemplates">✉️ Email Templates</button>
+          <button class="admin-tab tab" data-admin-tab="admins">👑 Admins</button>
+        </div>
+
+        <!-- ===== ADMIN TAB: CLASS TEMPLATES ===== -->
+        <div id="adminTabTemplates" class="admin-tab-content">
+          <!-- Create Template -->
+          <div class="add-student-form">
+            <h3>Create Class Template</h3>
+            <p style="font-size:0.82rem;color:var(--color-text-secondary);margin-bottom:16px;line-height:1.5;">
+              Templates let you pre-define classes with students that teachers can use as a starting point.
+            </p>
+            <div class="form-row" style="margin-bottom:14px;">
+              <div class="form-group">
+                <label for="adminTemplateName">Template Name</label>
+                <input type="text" id="adminTemplateName" class="form-input" placeholder="e.g., Grade 5 - Mathematics" autocomplete="off">
+              </div>
+              <div class="form-group">
+                <label for="adminTemplateDesc">Description</label>
+                <input type="text" id="adminTemplateDesc" class="form-input" placeholder="e.g., Monday &amp; Wednesday 9 AM" autocomplete="off">
+              </div>
+              <button id="adminCreateTemplateBtn" class="btn btn-primary" style="margin-top:22px;">Create Template</button>
+            </div>
+
+            <h3 style="margin-top:24px;">Add Students to Template</h3>
+            <div class="form-row" style="margin-bottom:12px;">
+              <div class="form-group">
+                <label for="adminTemplateSelect">Select Template</label>
+                <select id="adminTemplateSelect" class="form-select">
+                  <option value="">— Select a template —</option>
+                </select>
+              </div>
+            </div>
+
+            <div id="adminTemplateStudents" style="display:none;">
+              <!-- Single student -->
+              <div class="form-row" style="margin-bottom:12px;">
+                <div class="form-group">
+                  <label for="adminStudentName">Student Name</label>
+                  <input type="text" id="adminStudentName" class="form-input" placeholder="Student name" autocomplete="off">
+                </div>
+                <div class="form-group">
+                  <label for="adminParentName">Parent Name</label>
+                  <input type="text" id="adminParentName" class="form-input" placeholder="Parent name" autocomplete="off">
+                </div>
+                <div class="form-group">
+                  <label for="adminParentEmail">Parent Email</label>
+                  <input type="email" id="adminParentEmail" class="form-input" placeholder="parent@email.com" autocomplete="off">
+                </div>
+                <button id="adminAddStudentBtn" class="btn btn-primary" style="margin-top:22px;">Add</button>
+              </div>
+
+              <!-- Bulk add -->
+              <div class="form-row form-row-bulk" style="margin-bottom:12px;">
+                <div class="form-group form-group-textarea">
+                  <label for="adminBulkNames">Student Names <span class="bulk-hint">— one per line</span></label>
+                  <textarea id="adminBulkNames" class="form-textarea" placeholder="Alice Chen&#10;Benjamin Park&#10;Camila Rodriguez" rows="3" spellcheck="false"></textarea>
+                </div>
+                <div class="form-group" style="flex:0 0 180px;">
+                  <label for="adminBulkEmails">Parent Emails <span class="bulk-hint">— one per line</span></label>
+                  <textarea id="adminBulkEmails" class="form-textarea" placeholder="parent1@email.com&#10;parent2@email.com&#10;parent3@email.com" rows="3" spellcheck="false"></textarea>
+                </div>
+                <button id="adminBulkAddBtn" class="btn btn-primary" style="margin-top:22px;">Add All</button>
+              </div>
+
+              <!-- Excel upload -->
+              <div class="upload-area" id="adminUploadArea" style="padding:24px 20px;margin-bottom:0;">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                  <polyline points="17 8 12 3 7 8"/>
+                  <line x1="12" y1="3" x2="12" y2="15"/>
+                </svg>
+                <h3 style="font-size:0.9rem;">Import from Excel / CSV</h3>
+                <p style="font-size:0.78rem;">Columns: <strong>Name</strong>, <strong>Parent Name</strong>, <strong>Parent Email</strong></p>
+                <input type="file" id="adminFileInput" accept=".xlsx,.xls,.csv">
+              </div>
+
+              <!-- Template student list -->
+              <div class="student-list-section" style="margin-top:16px;">
+                <div class="student-list-header">
+                  <h3>Students in <span id="adminTemplateNameDisplay">this template</span></h3>
+                  <span id="adminTemplateStudentCount" class="student-count-badge">0</span>
+                </div>
+                <div class="student-table-wrap">
+                  <table class="student-table">
+                    <thead>
+                      <tr>
+                        <th>Name</th>
+                        <th>Parent Name</th>
+                        <th>Parent Email</th>
+                        <th style="width:60px;"></th>
+                      </tr>
+                    </thead>
+                    <tbody id="adminStudentBody">
+                      <tr>
+                        <td colspan="4" class="student-table-empty">Select a template above to view and manage students.</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Template list -->
+          <div class="student-list-section">
+            <div class="student-list-header">
+              <h3>All Class Templates</h3>
+              <span id="adminTemplateCount" class="student-count-badge">0</span>
+            </div>
+            <div id="adminTemplateList">
+              <div class="empty-state" style="display:flex;padding:40px 20px;">
+                <p style="font-size:0.9rem;color:var(--color-text-tertiary);">No templates created yet. Create one above!</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===== ADMIN TAB: EMAIL TEMPLATES ===== -->
+        <div id="adminTabEmailTemplates" class="admin-tab-content">
+          <!-- Create Email Template -->
+          <div class="add-student-form">
+            <h3>Create Email Template</h3>
+            <p style="font-size:0.82rem;color:var(--color-text-secondary);margin-bottom:16px;line-height:1.5;">
+              Custom email templates can be used by any teacher when composing parent emails. The <code>{{name}}</code> placeholder will be replaced with each student's name automatically.
+            </p>
+            <div class="form-group" style="margin-bottom:12px;">
+              <label for="adminEmailTemplateName">Template Name</label>
+              <input type="text" id="adminEmailTemplateName" class="form-input" placeholder="e.g., Weekly Progress Update" autocomplete="off">
+            </div>
+            <div class="form-group" style="margin-bottom:12px;">
+              <label for="adminEmailTemplateSubject">Subject</label>
+              <div class="form-input-wrap">
+                <input type="text" id="adminEmailTemplateSubject" class="form-input" placeholder="e.g., Weekly Update for {{name}}" autocomplete="off">
+                <button type="button" class="btn btn-small btn-outline admin-insert-ph-btn" data-target="adminEmailTemplateSubject">+ {{name}}</button>
+              </div>
+            </div>
+            <div class="form-group" style="margin-bottom:12px;">
+              <label for="adminEmailTemplateBody">Body</label>
+              <div class="form-input-wrap form-input-wrap-textarea">
+                <textarea id="adminEmailTemplateBody" class="form-textarea" rows="6" placeholder="Dear {{name}},\n\nI hope this message finds you well...\n\nBest regards,\n[Teacher Name]" spellcheck="true"></textarea>
+                <button type="button" class="btn btn-small btn-outline admin-insert-ph-btn" data-target="adminEmailTemplateBody">+ {{name}}</button>
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <button id="adminSaveEmailTemplateBtn" class="btn btn-primary">Save Template</button>
+              <button id="adminCancelEmailTemplateEdit" class="btn btn-outline" style="display:none;">Cancel</button>
+            </div>
+            <p id="adminEmailTemplateEditHint" style="font-size:0.78rem;color:var(--color-text-tertiary);margin-top:8px;display:none;">Editing existing template. Save to update.</p>
+          </div>
+
+          <!-- Email Template list -->
+          <div class="student-list-section">
+            <div class="student-list-header">
+              <h3>All Email Templates</h3>
+              <span id="adminEmailTemplateCount" class="student-count-badge">0</span>
+            </div>
+            <div id="adminEmailTemplateList">
+              <div class="empty-state" style="display:flex;padding:40px 20px;">
+                <p style="font-size:0.9rem;color:var(--color-text-tertiary);">No email templates created yet. Create one above!</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===== ADMIN TAB: ADMINS ===== -->
+        <div id="adminTabAdmins" class="admin-tab-content">
+          <div class="add-student-form">
+            <h3>👑 Manage Admins</h3>
+            <p style="font-size:0.82rem;color:var(--color-text-secondary);margin-bottom:16px;line-height:1.5;">
+              Admins have full access to the admin panel, can manage class templates, email templates,
+              and add/remove other admins and teachers.
+            </p>
+
+            <div id="adminPrimaryAdminCard" class="info-card" style="padding:12px 16px;background:var(--color-primary-light);border-radius:var(--radius-md);margin-bottom:16px;font-size:0.82rem;">
+              <strong>Primary Admin:</strong> <span id="adminPrimaryAdminDisplay">(not set)</span>
+              <span class="bulk-hint"> — Set in <code>config.js</code></span>
+            </div>
+            <div class="info-card" style="padding:12px 16px;background:#fef3c7;border:1px solid #f59e0b;border-radius:var(--radius-md);margin-bottom:16px;font-size:0.82rem;line-height:1.5;">
+              <strong>⚠️ First-time setup:</strong> The primary admin must be added to the <code>admins</code> Firestore collection
+              manually first (via Firebase Console). Create a document in the <code>admins</code> collection
+              with ID <code>your-admin-email@school.edu</code> and field <code>email: "your-admin-email@school.edu"</code>.
+              After that, this admin panel can add more admins.
+            </div>
+
+            <div class="form-row" style="margin-bottom:12px;">
+              <div class="form-group">
+                <label for="adminEmailInput">Admin Email</label>
+                <input type="email" id="adminEmailInput" class="form-input" placeholder="admin@school.edu" autocomplete="off">
+              </div>
+              <button id="adminAddAdminBtn" class="btn btn-primary" style="margin-top:22px;">Add Admin</button>
+            </div>
+
+            <div class="form-row form-row-bulk" style="margin-bottom:12px;">
+              <div class="form-group form-group-textarea">
+                <label for="adminBulkAdminEmails">Bulk Add <span class="bulk-hint">— one email per line or comma-separated</span></label>
+                <textarea id="adminBulkAdminEmails" class="form-textarea" placeholder="admin1@school.edu&#10;admin2@school.edu&#10;admin3@school.edu" rows="3" spellcheck="false"></textarea>
+              </div>
+              <button id="adminAddAdminsBulkBtn" class="btn btn-primary" style="margin-top:22px;">Add Admins</button>
+            </div>
+
+            <div class="student-list-section">
+              <div class="student-list-header">
+                <h3>Additional Admins</h3>
+                <span id="adminAdminCount" class="student-count-badge">0</span>
+              </div>
+              <div class="student-table-wrap">
+                <table class="student-table">
+                  <thead>
+                    <tr>
+                      <th>Email</th>
+                      <th style="width:60px;"></th>
+                    </tr>
+                  </thead>
+                  <tbody id="adminAdminBody">
+                    <tr>
+                      <td colspan="2" class="student-table-empty">No additional admins added yet.</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </main>
+    </div>
+
+    <!-- ============ CLASS DETAIL VIEW ============ -->
+    <div id="classDetailView" style="display: none;">
+      <main class="manage-content">
+        <!-- Class header -->
+        <div class="class-detail-header">
+          <div class="class-detail-title-group">
+            <button id="backFromClassBtn" class="btn btn-outline" title="Back to dashboard">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/>
+              </svg>
+            </button>
+            <div>
+              <h2 id="classNameDisplay" class="class-detail-title">Class Name</h2>
+              <p id="classDescDisplay" class="class-detail-desc">Class description</p>
+            </div>
+          </div>
+          <div class="class-detail-actions">
+            <button id="deleteClassBtn" class="btn btn-danger btn-small">Delete Class</button>
+          </div>
+        </div>
+
+        <!-- Tabs -->
+        <div class="tabs">
+          <button class="tab active" data-tab="homework">📝 Homework</button>
+          <button class="tab" data-tab="students">👥 Students</button>
+          <button class="tab" data-tab="email">✉️ Email Parents</button>
+          <button class="tab" data-tab="progress">📊 Progress</button>
+        </div>
+
+        <!-- ===== TAB: HOMEWORK ===== -->
+        <div id="tabHomework" class="tab-content active">
+          <!-- Add homework form -->
+          <div class="add-student-form">
+            <h3>Add Homework</h3>
+            <div class="form-row" style="flex-wrap: wrap;">
+              <div class="form-group" style="flex:2;min-width:200px;">
+                <label for="hwTitleInput">Title</label>
+                <input type="text" id="hwTitleInput" class="form-input" placeholder="Chapter 5 Review Questions" autocomplete="off">
+              </div>
+              <div class="form-group" style="flex:1;min-width:160px;">
+                <label for="hwDueDateInput">Due Date</label>
+                <input type="date" id="hwDueDateInput" class="form-input">
+              </div>
+              <button id="addHomeworkBtn" class="btn btn-primary" style="margin-top:22px;">Add Homework</button>
+            </div>
+            <div class="form-group" style="margin-top: 10px;">
+              <label for="hwDescInput">Description <span class="bulk-hint">(optional)</span></label>
+              <textarea id="hwDescInput" class="form-textarea" placeholder="Describe the homework assignment..." rows="2" style="min-height:60px;"></textarea>
+            </div>
+          </div>
+
+          <!-- Homework Import Section -->
+          <div class="upload-area" id="hwUploadArea">
+            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="17 8 12 3 7 8"/>
+              <line x1="12" y1="3" x2="12" y2="15"/>
+            </svg>
+            <h3>Import Homework from Excel / CSV</h3>
+            <p>Upload a file with columns: <strong>Title</strong>, <strong>Due Date</strong>, <strong>Description</strong> (optional)</p>
+            <input type="file" id="hwFileInput" accept=".xlsx,.xls,.csv">
+          </div>
+
+          <!-- Homework Import Preview -->
+          <div id="hwUploadPreview" class="upload-preview">
+            <div class="preview-header">
+              <h3>Homework Preview</h3>
+              <span id="hwPreviewCount" style="font-size:0.8rem;color:var(--color-text-tertiary);"></span>
+            </div>
+            <div class="preview-table-wrap">
+              <table class="preview-table">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Title</th>
+                    <th>Due Date</th>
+                    <th>Description</th>
+                  </tr>
+                </thead>
+                <tbody id="hwPreviewBody"></tbody>
+              </table>
+            </div>
+            <div class="preview-actions">
+              <button id="hwImportBtn" class="btn btn-primary">Import All</button>
+              <button id="hwCancelPreviewBtn" class="btn btn-outline">Cancel</button>
+            </div>
+          </div>
+
+          <!-- Homework list -->
+          <div class="student-list-section">
+            <div class="student-list-header">
+              <h3>Homework Assignments</h3>
+              <div class="student-list-header-actions">
+                <button id="exportHomeworkBtn" class="btn btn-small btn-outline" title="Download all homework as Excel">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                  Export
+                </button>
+                <button id="deleteAllHomeworkBtn" class="btn btn-small btn-danger" title="Delete all homework">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                  Delete All
+                </button>
+                <span id="hwCount" class="student-count-badge">0</span>
+              </div>
+            </div>
+            <div class="homework-list" id="homeworkList">
+              <div class="empty-state" style="display:flex;padding:40px 20px;">
+                <p style="font-size:0.9rem;color:var(--color-text-tertiary);">No homework assigned yet.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===== TAB: STUDENTS ===== -->
+        <div id="tabStudents" class="tab-content">
+          <!-- Add student form -->
+          <div class="add-student-form">
+            <h3>Add Student</h3>
+            <div class="form-row">
+              <div class="form-group">
+                <label for="studentNameInput">Student Name</label>
+                <input type="text" id="studentNameInput" class="form-input" placeholder="Alice Chen" autocomplete="off">
+              </div>
+              <div class="form-group">
+                <label for="parentNameInput">Parent Name</label>
+                <input type="text" id="parentNameInput" class="form-input" placeholder="Mr. & Mrs. Chen" autocomplete="off">
+              </div>
+              <div class="form-group">
+                <label for="parentEmailInput">Parent Email</label>
+                <input type="email" id="parentEmailInput" class="form-input" placeholder="parent@email.com" autocomplete="off">
+              </div>
+              <button id="addStudentBtn" class="btn btn-primary" style="margin-top:22px;">Add</button>
+            </div>
+          </div>
+
+          <!-- Bulk add students -->
+          <div class="add-student-form">
+            <h3>Bulk Add Students</h3>
+            <div class="form-row form-row-bulk">
+              <div class="form-group form-group-textarea">
+                <label for="studentBulkInput">Student Names <span class="bulk-hint">— one per line</span></label>
+                <textarea id="studentBulkInput" class="form-textarea" placeholder="Alice Chen&#10;Benjamin Park&#10;Camila Rodriguez" rows="4" spellcheck="false"></textarea>
+              </div>
+              <div class="form-group" style="flex:0 0 180px;">
+                <label for="parentEmailBulkInput">Parent Email <span class="bulk-hint">— one per line</span></label>
+                <textarea id="parentEmailBulkInput" class="form-textarea" placeholder="parent1@email.com&#10;parent2@email.com&#10;parent3@email.com" rows="4" spellcheck="false"></textarea>
+              </div>
+              <button id="addStudentsBulkBtn" class="btn btn-primary" style="margin-top:22px;">Add All</button>
+            </div>
+          </div>
+
+          <!-- Excel Upload -->
+          <div class="upload-area" id="uploadArea">
+            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="17 8 12 3 7 8"/>
+              <line x1="12" y1="3" x2="12" y2="15"/>
+            </svg>
+            <h3>Import from Excel / CSV</h3>
+            <p>Upload a file with columns: <strong>Name</strong>, <strong>Parent Name</strong>, <strong>Parent Email</strong></p>
+            <input type="file" id="fileInput" accept=".xlsx,.xls,.csv">
+          </div>
+
+          <!-- Upload Preview -->
+          <div id="uploadPreview" class="upload-preview">
+            <div class="preview-header">
+              <h3>Preview</h3>
+              <span id="previewCount" style="font-size:0.8rem;color:var(--color-text-tertiary);"></span>
+            </div>
+            <div class="preview-table-wrap">
+              <table class="preview-table">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Name</th>
+                    <th>Parent Name</th>
+                    <th>Parent Email</th>
+                  </tr>
+                </thead>
+                <tbody id="previewBody"></tbody>
+              </table>
+            </div>
+            <div class="preview-actions">
+              <button id="importBtn" class="btn btn-primary">Import All</button>
+              <button id="cancelPreviewBtn" class="btn btn-outline">Cancel</button>
+            </div>
+          </div>
+
+          <!-- Student List -->
+          <div class="student-list-section">
+            <div class="student-list-header">
+              <h3>Enrolled Students</h3>
+              <span id="classStudentCount" class="student-count-badge">0</span>
+            </div>
+            <div class="student-table-wrap">
+              <table class="student-table">
+                <thead>
+                  <tr>
+                    <th>Name</th>
+                    <th>Parent Name</th>
+                    <th>Parent Email</th>
+                    <th style="width:60px;"></th>
+                  </tr>
+                </thead>
+                <tbody id="classStudentBody">
+                  <tr>
+                    <td colspan="4" class="student-table-empty">No students enrolled yet.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===== TAB: EMAIL PARENTS ===== -->
+        <div id="tabEmail" class="tab-content">
+          <div class="add-student-form">
+            <h3>✉️ Send Email to Parents</h3>
+            <p style="font-size:0.82rem;color:var(--color-text-secondary);margin-bottom:16px;line-height:1.5;">
+              Send an email to parents. Select a homework to auto-select students who haven't completed it, or manually select students below. Emails are sent from <strong><span id="emailSenderDisplay">your Gmail account</span></strong>.
+            </p>
+
+            <div class="form-group" style="margin-bottom:14px;">
+              <label for="emailHomeworkSelect">Homework Assignment <span class="bulk-hint">(optional)</span></label>
+              <select id="emailHomeworkSelect" class="form-select">
+                <option value="">— No homework (general message) —</option>
+              </select>
+            </div>
+
+            <!-- Quick Templates -->
+            <div class="email-templates">
+              <span class="email-templates-label">📄 Quick Templates:</span>
+              <button type="button" class="btn btn-small btn-outline email-template-btn" data-template="general">General Update</button>
+              <button type="button" class="btn btn-small btn-outline email-template-btn" data-template="meeting">Meeting Request</button>
+              <button type="button" class="btn btn-small btn-outline email-template-btn" data-template="reminder">Reminder</button>
+              <button type="button" class="btn btn-small btn-outline email-template-btn" data-template="praise">Positive Note</button>
+              <button type="button" class="btn btn-small btn-outline email-template-btn" data-template="hwreminder">Homework Reminder</button>
+              <button type="button" class="btn btn-small btn-outline email-template-btn" data-template="failing">Failing Submission</button>
+              <span class="email-templates-label" style="margin-left:4px;">|</span>
+              <span id="customEmailTemplateButtons"></span>
+            </div>
+
+            <!-- Student Selection -->
+            <div id="emailStudentSelection" class="email-student-selection" style="display:none;">
+              <div class="email-student-header">
+                <span class="email-student-title">Select Students to Email</span>
+                <div class="email-student-actions">
+                  <button id="emailSelectAllBtn" class="btn btn-small btn-outline">Select All</button>
+                  <button id="emailSelectIncompleteBtn" class="btn btn-small btn-outline">Incomplete Only</button>
+                </div>
+              </div>
+              <div class="email-student-list" id="emailStudentList">
+                <!-- Dynamically populated -->
+              </div>
+            </div>
+
+            <div class="form-group" style="margin-bottom:14px;">
+              <label for="emailSubjectInput">Subject</label>
+              <div class="form-input-wrap">
+                <input type="text" id="emailSubjectInput" class="form-input" placeholder="Homework Update: [Title]" autocomplete="off">
+                <button type="button" class="btn btn-small btn-outline insert-placeholder-btn" data-target="emailSubjectInput" title="Insert {{name}} — replaced with each student's name">+ {{name}}</button>
+              </div>
+            </div>
+
+            <div class="form-group" style="margin-bottom:14px;">
+              <label for="emailBodyInput">Message</label>
+              <div class="form-input-wrap form-input-wrap-textarea">
+                <textarea id="emailBodyInput" class="form-textarea" rows="8" placeholder="Dear {{name}},
+
+I hope this message finds you well. I wanted to inform you about the upcoming homework assignment...
+
+Best regards,
+[Teacher Name]" spellcheck="true"></textarea>
+                <button type="button" class="btn btn-small btn-outline insert-placeholder-btn" data-target="emailBodyInput" title="Insert {{name}} — replaced with each student's name">+ {{name}}</button>
+              </div>
+            </div>
+
+            <div class="email-preview-box" id="emailPreviewBox">
+              <div class="email-preview-header">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>
+                </svg>
+                Preview
+              </div>
+              <div class="email-preview-body" id="emailPreviewBody">
+                <p><strong>To:</strong> <span id="previewRecipients">0 parents</span></p>
+                <p><strong>Subject:</strong> <span id="previewSubject">—</span></p>
+                <hr style="border:none;border-top:1px solid var(--color-border);margin:8px 0;">
+                <div id="previewMessage" style="white-space:pre-wrap;font-size:0.85rem;color:var(--color-text);"></div>
+              </div>
+            </div>
+
+            <div class="email-actions">
+              <button id="sendEmailBtn" class="btn btn-primary" disabled>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/>
+                </svg>
+                Send to Selected Parents
+              </button>
+              <span id="emailRecipientCount" style="font-size:0.82rem;color:var(--color-text-tertiary);"></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===== TAB: PROGRESS ===== -->
+        <div id="tabProgress" class="tab-content">
+          <div class="student-list-section">
+            <div class="student-list-header">
+              <h3>📊 Homework Progress — All Students</h3>
+              <div class="student-list-header-actions">
+                <button id="exportProgressBtn" class="btn btn-small btn-outline" title="Download progress as Excel">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                  Export
+                </button>
+                <span id="progressCount" class="student-count-badge">0%</span>
+              </div>
+            </div>
+            <div class="progress-wrap">
+              <div id="progressEmpty" class="empty-state" style="display:flex;padding:40px 20px;">
+                <p style="font-size:0.9rem;color:var(--color-text-tertiary);">Add homework and students to see the progress matrix.</p>
+              </div>
+              <div id="progressMatrix" class="progress-table-wrap" style="display:none;"></div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <!-- ============ MODAL ============ -->
+    <div id="modalOverlay" class="modal-overlay" style="display: none;">
+      <div class="modal">
+        <div class="modal-header">
+          <h3 id="modalTitle">Create Class</h3>
+          <button id="modalCloseBtn" class="btn-icon">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+            </svg>
+          </button>
+        </div>
+        <div class="modal-body">
+          <div class="form-group" style="margin-bottom:14px;">
+            <label for="modalTemplateSelect">Start from school template <span class="bulk-hint">(optional)</span></label>
+            <select id="modalTemplateSelect" class="form-select">
+              <option value="">— Create from scratch —</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin-bottom:14px;">
+            <label for="modalClassName">Class Name</label>
+            <input type="text" id="modalClassName" class="form-input" placeholder="e.g., Grade 5A - Mathematics" autocomplete="off">
+          </div>
+          <div class="form-group">
+            <label for="modalClassDesc">Description <span class="bulk-hint">(optional)</span></label>
+            <textarea id="modalClassDesc" class="form-textarea" placeholder="e.g., Monday & Wednesday, 9:00 AM - 10:30 AM" rows="3"></textarea>
+          </div>
+          <div class="form-group" id="modalTemplateInfo" style="display:none;margin-top:12px;padding:10px 14px;background:var(--color-primary-light);border-radius:var(--radius-md);font-size:0.82rem;color:var(--color-text-secondary);">
+            This template contains students that will be copied into your class.
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button id="modalCancelBtn" class="btn btn-outline">Cancel</button>
+          <button id="modalSaveBtn" class="btn btn-primary">Create Class</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ ACCESS DENIED ============ -->
+    <div id="accessDenied" class="error-state" style="display: none;">
+      <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+        <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+      </svg>
+      <h3>Access Denied</h3>
+      <p>Your account is not authorized to use this system. Please contact your school administrator.</p>
+      <div class="uid-help">
+        <p>Your account UID (for setup):</p>
+        <code id="userUidDisplay" class="uid-copy">Loading...</code>
+        <button id="copyUidBtn" class="btn btn-small btn-outline">Copy UID</button>
+      </div>
+      <button id="logoutFromDeniedBtn" class="btn btn-outline" style="margin-top: 8px;">Sign Out</button>
+    </div>
+
+    <!-- Footer -->
+    <footer class="dashboard-footer">
+      <p>Teacher Portal — Homework &amp; Parent Communication</p>
+    </footer>
+  </div>
+
+  <!-- ============ CONFIG (must come before app.js) ============ -->
+  <script src="config.js"></script>
+
+  <!-- ============ APP ============ -->
+  <script type="module" src="app.js"></script>
+</body>
+</html>
