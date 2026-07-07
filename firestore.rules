@@ -112,6 +112,23 @@ service cloud.firestore {
     }
 
     // ========================================
+    // Email Templates collection
+    // ========================================
+    match /emailTemplates/{templateId} {
+      allow read: if isAuthenticated();
+      allow create: if isAllowedUser()
+        && exists(/databases/$(database)/documents/admins/$(request.auth.token.email.lower()))
+        && request.resource.data.keys().hasAll(['name', 'subject', 'body'])
+        && request.resource.data.name is string
+        && request.resource.data.subject is string
+        && request.resource.data.body is string;
+      allow update: if isAllowedUser()
+        && exists(/databases/$(database)/documents/admins/$(request.auth.token.email.lower()));
+      allow delete: if isAllowedUser()
+        && exists(/databases/$(database)/documents/admins/$(request.auth.token.email.lower()));
+    }
+
+    // ========================================
     // Deny all other access
     // ========================================
     match /{document=**} {

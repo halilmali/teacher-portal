@@ -1084,6 +1084,39 @@ function handleAdminFile(file) {
 }
 
 /* ========================================
+   CUSTOM EMAIL TEMPLATES FOR COMPOSE TAB
+   ======================================== */
+
+// Load custom email templates from Firestore and render buttons in the email compose tab
+async function loadCustomEmailTemplates() {
+  const container = document.getElementById("customEmailTemplateButtons");
+  if (!container) return;
+
+  try {
+    const templatesRef = collection(db, "emailTemplates");
+    const q = query(templatesRef, orderBy("createdAt", "desc"));
+    const snap = await getDocs(q);
+    const templates = [];
+    snap.forEach((d) => templates.push({ id: d.id, ...d.data() }));
+    allEmailTemplates = templates;
+
+    if (templates.length === 0) {
+      container.innerHTML = "";
+      return;
+    }
+
+    container.innerHTML = templates
+      .map(
+        (t) =>
+          `<button type="button" class="btn btn-small btn-outline email-template-btn" data-template="custom-${t.id}" title="${escapeHtml(t.name)}: ${escapeHtml((t.subject || "").substring(0, 60))}">${escapeHtml(t.name)}</button>`
+      )
+      .join("");
+  } catch (error) {
+    console.error("Error loading custom email templates:", error);
+  }
+}
+
+/* ========================================
    GOOGLE SIGN-IN
    ======================================== */
 googleSignInBtn.addEventListener("click", async () => {
@@ -2888,7 +2921,17 @@ document.addEventListener("click", (e) => {
       body = `Dear Parent of {{name}},\n\nI am writing to inform you that your child has not submitted the following homework assignment for ${className}:${hwDetails}${!hwDetails ? `\n\nPlease check the homework section in the portal for more details.` : ""}\n\nIt is important that all assignments are completed on time to ensure your child keeps up with the class. Please speak with your child about this and encourage them to submit the missing work as soon as possible.\n\nIf you have any questions or need support, please feel free to contact me.\n\nBest regards,\n${teacherName}`;
       break;
     default:
-      return;
+      // Check if this is a custom Firestore template
+      if (key && key.startsWith("custom-")) {
+        const templateId = key.replace("custom-", "");
+        const customTemplate = allEmailTemplates.find((t) => t.id === templateId);
+        if (!customTemplate) return;
+        subject = customTemplate.subject || "";
+        body = customTemplate.body || "";
+      } else {
+        return;
+      }
+      break;
   }
   
   emailSubjectInput.value = subject;
