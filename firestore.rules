@@ -1,0 +1,121 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ========================================
+    // Helper functions
+    // ========================================
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isAllowedUser() {
+      return isAuthenticated()
+        && exists(/databases/$(database)/documents/allowedUsers/$(request.auth.token.email.lower()));
+    }
+
+    // ========================================
+    // Classes collection
+    // ========================================
+    match /classes/{classId} {
+      allow read: if isAuthenticated();
+      allow create: if isAllowedUser()
+        && request.resource.data.keys().hasAll(['name', 'teacherEmail'])
+        && request.resource.data.name is string;
+      allow update: if isAllowedUser()
+        && request.resource.data.name is string;
+      allow delete: if isAllowedUser();
+    }
+
+    // ========================================
+    // Homework collection
+    // ========================================
+    match /homework/{homeworkId} {
+      allow read: if isAuthenticated();
+      allow create: if isAllowedUser()
+        && request.resource.data.keys().hasAll(['classId', 'title', 'status'])
+        && request.resource.data.title is string;
+      allow update: if isAllowedUser();
+      allow delete: if isAllowedUser();
+    }
+
+    // ========================================
+    // Students collection
+    // ========================================
+    match /students/{studentId} {
+      allow read: if isAuthenticated();
+      allow create: if isAllowedUser()
+        && request.resource.data.keys().hasAll(['classId', 'name'])
+        && request.resource.data.name is string;
+      allow update: if isAllowedUser();
+      allow delete: if isAllowedUser();
+    }
+
+    // ========================================
+    // Allowed Users collection
+    // Only authenticated users can read (to check access).
+    // Only existing allowed users can modify the list.
+    // ========================================
+    match /allowedUsers/{userId} {
+      allow read: if isAuthenticated();
+      allow write: if isAllowedUser();
+    }
+
+    // ========================================
+    // Email Log collection
+    // ========================================
+    match /emailLog/{logId} {
+      allow read: if isAuthenticated();
+      allow create: if isAllowedUser()
+        && request.resource.data.keys().hasAll(['classId', 'homeworkId', 'subject', 'body', 'teacherEmail']);
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    // ========================================
+    // Admins collection
+    // ========================================
+    match /admins/{adminId} {
+      // Any authenticated user can read the admins list
+      allow read: if isAuthenticated();
+      // Only existing admins can manage other admins
+      allow write: if isAuthenticated()
+        && exists(/databases/$(database)/documents/admins/$(request.auth.token.email.lower()));
+    }
+
+    // ========================================
+    // Admin Classes collection (templates)
+    // ========================================
+    match /adminClasses/{classId} {
+      allow read: if isAuthenticated();
+      // Only existing admins can manage class templates
+      allow create: if isAllowedUser()
+        && request.resource.data.keys().hasAll(['name', 'createdBy'])
+        && exists(/databases/$(database)/documents/admins/$(request.auth.token.email.lower()));
+      allow update: if isAllowedUser()
+        && exists(/databases/$(database)/documents/admins/$(request.auth.token.email.lower()));
+      allow delete: if isAllowedUser()
+        && exists(/databases/$(database)/documents/admins/$(request.auth.token.email.lower()));
+    }
+
+    // ========================================
+    // Homework Completion collection
+    // ========================================
+    match /homeworkCompletion/{completionId} {
+      allow read: if isAuthenticated();
+      allow create: if isAllowedUser()
+        && request.resource.data.keys().hasAll(['homeworkId', 'studentId', 'classId'])
+        && request.resource.data.homeworkId is string
+        && request.resource.data.studentId is string;
+      allow delete: if isAllowedUser();
+      allow update: if false;
+    }
+
+    // ========================================
+    // Deny all other access
+    // ========================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
