@@ -112,7 +112,6 @@ service cloud.firestore {
     }
 
     // ========================================
-<<<<<<< HEAD
     // Email Templates collection
     // ========================================
     match /emailTemplates/{templateId} {
@@ -130,8 +129,6 @@ service cloud.firestore {
     }
 
     // ========================================
-=======
->>>>>>> 1ecbb55e21fde73a20a87a41c2b520c0f5cbc6f0
     // Deny all other access
     // ========================================
     match /{document=**} {
