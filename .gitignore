@@ -1,3 +1,0 @@
-Nothing should be ignored in this case, as the only change is adding a Word document (.docx) which is a source file that should typically be tracked in version control. There are no build artifacts, dependencies, or temporary files in the changes provided.
-
-(empty output)
