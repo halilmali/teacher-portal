@@ -17,6 +17,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  getCountFromServer,
   setDoc,
   addDoc,
   updateDoc,
@@ -76,10 +77,12 @@ let allStudents = [];       // students for current class view
 let currentClassId = null;
 let currentClassName = "";
 let parsedImportData = [];
-let allCompletions = new Map();  // key: `${hwId}_${studentId}` → true if completed
+let allCompletions = new Map();  // key: `${hwId}_${studentId}` → completion document ID
 let parsedHomeworkImportData = [];  // parsed homework rows for import preview
 let expandedHomeworkId = null;   // currently expanded homework id
-let unsubscribeCompletions = null;
+let loadedCompletionHomeworkIds = new Set();
+let allClassCompletionsLoaded = false;
+let completionLoadGeneration = 0;
 
 /* ========================================
    DOM REFS
@@ -332,7 +335,6 @@ function cleanupListeners() {
   if (unsubscribeClasses) { unsubscribeClasses(); unsubscribeClasses = null; }
   if (unsubscribeHomework) { unsubscribeHomework(); unsubscribeHomework = null; }
   if (unsubscribeClassStudents) { unsubscribeClassStudents(); unsubscribeClassStudents = null; }
-  if (unsubscribeCompletions) { unsubscribeCompletions(); unsubscribeCompletions = null; }
   if (unsubscribeTeachers) { unsubscribeTeachers(); unsubscribeTeachers = null; }
   if (unsubscribeEmailLog) { unsubscribeEmailLog(); unsubscribeEmailLog = null; }
   if (unsubscribeAdmins) { unsubscribeAdmins(); unsubscribeAdmins = null; }
@@ -1256,7 +1258,7 @@ function showDashboardView() {
   userAvatar.style.display = currentUser?.photoURL ? "block" : "none";
   userEmail.textContent = currentUser?.email || "";
 
-  teachersToggleBtn.style.display = "flex";
+  teachersToggleBtn.style.display = isAdmin ? "flex" : "none";
   logToggleBtn.style.display = isAdmin ? "flex" : "none";
   adminToggleBtn.style.display = isAdmin ? "flex" : "none";
   adminFilterBar.style.display = isAdmin ? "flex" : "none";
@@ -1388,8 +1390,9 @@ async function computeClassStats(classes) {
       // Student count
       const studentsRef = collection(db, "students");
       const studentQ = query(studentsRef, where("classId", "==", cls.id));
-      const studentSnap = await getDocs(studentQ);
-      cls._studentCount = studentSnap.size;
+      // Aggregation reads only index entries instead of downloading every student.
+      const studentCountSnap = await getCountFromServer(studentQ);
+      cls._studentCount = studentCountSnap.data().count;
 
       // Homework counts
       const hwRef = collection(db, "homework");
@@ -1696,6 +1699,10 @@ modalSaveBtn.addEventListener("click", async () => {
 function openClassDetail(cls) {
   currentClassId = cls.id;
   currentClassName = cls.name;
+  allCompletions = new Map();
+  loadedCompletionHomeworkIds = new Set();
+  allClassCompletionsLoaded = false;
+  completionLoadGeneration++;
 
   dashboardView.style.display = "none";
   classDetailView.style.display = "block";
@@ -1715,9 +1722,6 @@ function openClassDetail(cls) {
   // Load students
   setupClassStudentsListener(cls.id);
 
-  // Load completions
-  setupCompletionsListener(cls.id);
-
   // Load custom email templates from Firestore
   loadCustomEmailTemplates();
 
@@ -1735,9 +1739,9 @@ backFromClassBtn.addEventListener("click", () => {
   dashboardView.style.display = "block";
   currentClassId = null;
   expandedHomeworkId = null;
+  completionLoadGeneration++;
   if (unsubscribeHomework) { unsubscribeHomework(); unsubscribeHomework = null; }
   if (unsubscribeClassStudents) { unsubscribeClassStudents(); unsubscribeClassStudents = null; }
-  if (unsubscribeCompletions) { unsubscribeCompletions(); unsubscribeCompletions = null; }
 });
 
 homeLink.addEventListener("click", (e) => {
@@ -1749,9 +1753,9 @@ homeLink.addEventListener("click", (e) => {
   dashboardView.style.display = "block";
   currentClassId = null;
   expandedHomeworkId = null;
+  completionLoadGeneration++;
   if (unsubscribeHomework) { unsubscribeHomework(); unsubscribeHomework = null; }
   if (unsubscribeClassStudents) { unsubscribeClassStudents(); unsubscribeClassStudents = null; }
-  if (unsubscribeCompletions) { unsubscribeCompletions(); unsubscribeCompletions = null; }
   if (unsubscribeTeachers) { unsubscribeTeachers(); unsubscribeTeachers = null; }
   if (unsubscribeEmailLog) { unsubscribeEmailLog(); unsubscribeEmailLog = null; }
 });
@@ -1806,16 +1810,17 @@ deleteClassBtn.addEventListener("click", async () => {
 /* ========================================
    TABS
    ======================================== */
-function activateTab(tabName) {
+async function activateTab(tabName) {
   tabs.forEach((t) => t.classList.toggle("active", t.dataset.tab === tabName));
   tabHomework.classList.toggle("active", tabName === "homework");
   tabStudents.classList.toggle("active", tabName === "students");
   tabEmail.classList.toggle("active", tabName === "email");
   tabProgress.classList.toggle("active", tabName === "progress");
 
-  // Render progress matrix when tab is activated
+  // The full completion matrix is the expensive query, so only run it when
+  // the user explicitly opens Progress.
   if (tabName === "progress") {
-    renderProgressMatrix();
+    await loadAllClassCompletions();
   }
   
   // Show student selection when email tab is activated
@@ -1830,61 +1835,95 @@ tabs.forEach((tab) => {
 });
 
 /* ========================================
-   HOMEWORK COMPLETIONS — REAL-TIME LISTENER
+   HOMEWORK COMPLETIONS — LOAD ON DEMAND
    ======================================== */
-function setupCompletionsListener(classId) {
-  if (unsubscribeCompletions) unsubscribeCompletions();
+function mergeCompletionSnapshot(snapshot) {
+  snapshot.forEach((completionDoc) => {
+    const data = completionDoc.data();
+    const key = `${data.homeworkId}_${data.studentId}`;
+    allCompletions.set(key, completionDoc.id);
+  });
+}
 
+async function loadHomeworkCompletions(homeworkId) {
+  if (!currentClassId || loadedCompletionHomeworkIds.has(homeworkId) || allClassCompletionsLoaded) return;
+  const generation = completionLoadGeneration;
   const compRef = collection(db, "homeworkCompletion");
-  const q = query(compRef, where("classId", "==", classId));
-
-  unsubscribeCompletions = onSnapshot(
-    q,
-    (snapshot) => {
-      allCompletions = new Map();
-      snapshot.forEach((d) => {
-        const data = d.data();
-        const key = `${data.homeworkId}_${data.studentId}`;
-        allCompletions.set(key, true);
-      });
-      // Re-render homework (if showing) and progress (if active)
-      renderHomework(allHomework);
-      const activeTab = document.querySelector(".tab.active");
-      if (activeTab && activeTab.dataset.tab === "progress") {
-        renderProgressMatrix();
-      }
-    },
-    (error) => {
-      console.error("Completions listener error:", error);
-    }
+  const completionQuery = query(
+    compRef,
+    where("classId", "==", currentClassId),
+    where("homeworkId", "==", homeworkId)
   );
+  try {
+    const snapshot = await getDocs(completionQuery);
+    if (generation !== completionLoadGeneration || !currentClassId) return;
+    mergeCompletionSnapshot(snapshot);
+    loadedCompletionHomeworkIds.add(homeworkId);
+    renderHomework(allHomework);
+  } catch (error) {
+    console.error("Error loading homework completions:", error);
+    showToast("Failed to load completion status.", "error");
+  }
+}
+
+async function loadAllClassCompletions() {
+  if (!currentClassId) return;
+  if (allClassCompletionsLoaded) {
+    renderProgressMatrix();
+    return;
+  }
+
+  const classId = currentClassId;
+  const generation = completionLoadGeneration;
+  progressMatrix.style.display = "none";
+  progressEmpty.style.display = "flex";
+  progressEmpty.querySelector("p").textContent = "Loading progress…";
+
+  try {
+    const compRef = collection(db, "homeworkCompletion");
+    const completionQuery = query(compRef, where("classId", "==", classId));
+    const snapshot = await getDocs(completionQuery);
+    if (generation !== completionLoadGeneration || currentClassId !== classId) return;
+
+    allCompletions = new Map();
+    mergeCompletionSnapshot(snapshot);
+    allClassCompletionsLoaded = true;
+    allHomework.forEach((hw) => loadedCompletionHomeworkIds.add(hw.id));
+    renderHomework(allHomework);
+    renderProgressMatrix();
+  } catch (error) {
+    console.error("Error loading class completions:", error);
+    progressEmpty.querySelector("p").textContent = "Failed to load progress. Please try again.";
+    showToast("Failed to load progress.", "error");
+  }
 }
 
 /* ========================================
    TOGGLE HOMEWORK COMPLETION
    ======================================== */
 async function toggleHomeworkCompletion(homeworkId, studentId, completed) {
+  const completionKey = `${homeworkId}_${studentId}`;
+  const deterministicId = `${homeworkId}_${studentId}`;
   try {
     if (completed) {
-      // Add completion
-      await addDoc(collection(db, "homeworkCompletion"), {
+      // A stable ID prevents duplicates and avoids a lookup read when deleting.
+      await setDoc(doc(db, "homeworkCompletion", deterministicId), {
         homeworkId,
         studentId,
         classId: currentClassId,
         completedAt: serverTimestamp()
       });
+      allCompletions.set(completionKey, deterministicId);
     } else {
-      // Find and delete the matching completion doc
-      const compRef = collection(db, "homeworkCompletion");
-      const q = query(compRef,
-        where("homeworkId", "==", homeworkId),
-        where("studentId", "==", studentId)
-      );
-      const snap = await getDocs(q);
-      for (const d of snap.docs) {
-        await deleteDoc(doc(db, "homeworkCompletion", d.id));
-      }
+      // Loaded legacy records may have random IDs; new records use the stable ID.
+      const completionId = allCompletions.get(completionKey) || deterministicId;
+      await deleteDoc(doc(db, "homeworkCompletion", completionId));
+      allCompletions.delete(completionKey);
     }
+    loadedCompletionHomeworkIds.add(homeworkId);
+    renderHomework(allHomework);
+    const activeTab = document.querySelector(".tab.active");
+    if (activeTab?.dataset.tab === "progress") renderProgressMatrix();
   } catch (error) {
     console.error("Error toggling completion:", error);
     showToast("Failed to update completion status.", "error");
@@ -1950,6 +1989,7 @@ function renderHomework(homework) {
         : "No due date";
 
       // Build student checklist
+      const completionsLoaded = loadedCompletionHomeworkIds.has(hw.id) || allClassCompletionsLoaded;
       const completedCount = allStudents.filter((s) => allCompletions.has(`${hw.id}_${s.id}`)).length;
       const checklistHtml = expanded && allStudents.length > 0
         ? `
@@ -1985,7 +2025,7 @@ function renderHomework(homework) {
                 <span class="homework-meta-item ${status === "overdue" ? "homework-meta-overdue" : status === "completed" ? "homework-meta-done" : ""}">
                   ${status === "completed" ? "✅ Completed" : status === "overdue" ? "⚠️ Overdue" : "⏳ Pending"}
                 </span>
-                ${allStudents.length > 0 ? `<span class="homework-meta-item">📋 ${completedCount}/${allStudents.length} students done</span>` : ""}
+                ${allStudents.length > 0 && completionsLoaded ? `<span class="homework-meta-item">📋 ${completedCount}/${allStudents.length} students done</span>` : ""}
               </div>
             </div>
             <div class="homework-actions">
@@ -2006,13 +2046,17 @@ function renderHomework(homework) {
 
   // Click on homework summary to expand/collapse
   homeworkList.querySelectorAll(".homework-summary").forEach((summary) => {
-    summary.addEventListener("click", (e) => {
+    summary.addEventListener("click", async (e) => {
       // Don't toggle if clicking a button
       if (e.target.closest(".homework-actions") || e.target.closest("button")) return;
       const item = summary.closest(".homework-item");
       const hwId = item.dataset.hwId;
       expandedHomeworkId = expandedHomeworkId === hwId ? null : hwId;
-      renderHomework(allHomework);
+      if (expandedHomeworkId) {
+        await loadHomeworkCompletions(hwId);
+      } else {
+        renderHomework(allHomework);
+      }
     });
   });
 
@@ -3095,6 +3139,7 @@ function renderProgressMatrix() {
   if (allHomework.length === 0 || allStudents.length === 0) {
     progressMatrix.style.display = "none";
     progressEmpty.style.display = "flex";
+    progressEmpty.querySelector("p").textContent = "Add homework and students to see the progress matrix.";
     progressCount.textContent = "0%";
     return;
   }
@@ -3182,13 +3227,15 @@ function renderProgressMatrix() {
 /* ========================================
    PROGRESS — EXPORT AS EXCEL
    ======================================== */
-exportProgressBtn.addEventListener("click", () => {
+exportProgressBtn.addEventListener("click", async () => {
   if (allHomework.length === 0 || allStudents.length === 0) {
     showToast("No progress data to export. Add homework and students first.", "info");
     return;
   }
 
   try {
+    await loadAllClassCompletions();
+    if (!allClassCompletionsLoaded) return;
     const headers = ["Student Name"];
     allHomework.forEach((hw) => {
       headers.push(hw.title);
@@ -3462,3 +3509,4 @@ function escapeHtml(text) {
   return d.innerHTML;
 }
 n
+
