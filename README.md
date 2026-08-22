@@ -13,7 +13,7 @@ A web-based tool for teachers to manage classes, assign homework, track student 
 - **Excel/CSV Import/Export** — Import homework or students from spreadsheets; export homework and progress matrices as `.xlsx` files
 - **Admin Panel** — Manage class templates, email templates, and admin/teacher accounts (visible to authorized admins only)
 - **Email Log** — View a history of sent emails
-- **Real-Time Sync** — All data syncs in real time across sessions via Firestore listeners
+- **Efficient Sync** — Classes, homework, and students sync in real time; completion records load only when a homework checklist or the Progress tab is opened
 
 ## 🚀 Live Demo
 
@@ -37,7 +37,8 @@ A web-based tool for teachers to manage classes, assign homework, track student 
 ├── index.html           # Main HTML — login, dashboard, class detail, admin panel
 ├── style.css            # Complete stylesheet with design system (variables, layout, components)
 ├── app.js               # Application logic — auth, Firestore CRUD, email, import/export
-├── firestore.rules      # Firestore security rules
+├── firestore.rules      # Ownership-enforcing Firestore security rules
+├── firebase.json        # Firebase CLI configuration for deploying the rules
 ├── config.example.js    # (create this) Firebase config template
 └── README.md            # This file
 ```
@@ -80,7 +81,15 @@ A web-based tool for teachers to manage classes, assign homework, track student 
 
 ### 3. Firestore Security Rules
 
-Copy the rules from `firestore.rules` into your Firebase console's Firestore → Rules tab and deploy them.
+Copy the rules from `firestore.rules` into your Firebase console's Firestore → Rules tab and deploy them. These rules are required: they enforce that teachers can access only records attached to their own classes, while admins can access all classes.
+
+Alternatively, deploy them with the Firebase CLI:
+
+```bash
+firebase deploy --only firestore:rules
+```
+
+The `adminEmail` value in `config.js` controls only the UI. For server-side admin access, the same lowercase email must also exist as a document ID in both `allowedUsers` and `admins`.
 
 ### 4. Firestore Collections
 
@@ -93,7 +102,7 @@ The app expects these collections (created automatically on first write):
 | `classes` | Class documents with `name`, `description`, `teacherEmail` |
 | `students` | Student documents with `classId`, `name`, `parentName`, `parentEmail` |
 | `homework` | Homework documents with `classId`, `title`, `dueDate`, `status` |
-| `homeworkCompletion` | Completion records with `homeworkId`, `studentId`, `classId` |
+| `homeworkCompletion` | Completion records with `homeworkId`, `studentId`, `classId`; new records use `homeworkId_studentId` as the document ID |
 | `emailLog` | Sent email audit log |
 | `emailTemplates` | Admin-managed email templates |
 | `adminClasses` | Admin-managed class templates |
@@ -125,6 +134,8 @@ firebase deploy --only hosting
 - Access is restricted to emails added to the `allowedUsers` Firestore collection.
 - Admins are authorized via the `admins` collection.
 - Firestore security rules prevent unauthorized reads/writes and validate document structure.
+- Teachers can read and modify only classes they own and the students, homework, completions, and email logs linked to those classes; admins retain school-wide access.
+- Completion records are fetched on demand, avoiding a class-wide real-time listener on every class opening.
 - Email sending requires explicit Gmail API scope consent and uses the signed-in user's account.
 
 ## 📄 License
@@ -134,3 +145,4 @@ firebase deploy --only hosting
 ## 🤝 Contributing
 
 Contributions are welcome! Feel free to submit issues or pull requests.
+
