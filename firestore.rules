@@ -14,60 +14,91 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/allowedUsers/$(request.auth.token.email.lower()));
     }
 
+    function userEmail() {
+      return request.auth.token.email.lower();
+    }
+
+    function isAdmin() {
+      return isAuthenticated()
+        && exists(/databases/$(database)/documents/admins/$(userEmail()));
+    }
+
+    function ownsClass(classId) {
+      return isAllowedUser()
+        && get(/databases/$(database)/documents/classes/$(classId)).data.teacherEmail.lower() == userEmail();
+    }
+
+    function canAccessClass(classId) {
+      return isAdmin() || ownsClass(classId);
+    }
+
     // ========================================
     // Classes collection
     // ========================================
     match /classes/{classId} {
-      allow read: if isAuthenticated();
+      allow read: if isAdmin()
+        || (isAllowedUser() && resource.data.teacherEmail.lower() == userEmail());
       allow create: if isAllowedUser()
         && request.resource.data.keys().hasAll(['name', 'teacherEmail'])
-        && request.resource.data.name is string;
-      allow update: if isAllowedUser()
-        && request.resource.data.name is string;
-      allow delete: if isAllowedUser();
+        && request.resource.data.name is string
+        && request.resource.data.teacherEmail is string
+        && (isAdmin() || request.resource.data.teacherEmail.lower() == userEmail());
+      allow update: if canAccessClass(classId)
+        && request.resource.data.name is string
+        && request.resource.data.teacherEmail == resource.data.teacherEmail;
+      allow delete: if canAccessClass(classId);
     }
 
     // ========================================
     // Homework collection
     // ========================================
     match /homework/{homeworkId} {
-      allow read: if isAuthenticated();
+      allow read: if canAccessClass(resource.data.classId);
       allow create: if isAllowedUser()
         && request.resource.data.keys().hasAll(['classId', 'title', 'status'])
-        && request.resource.data.title is string;
-      allow update: if isAllowedUser();
-      allow delete: if isAllowedUser();
+        && request.resource.data.classId is string
+        && request.resource.data.title is string
+        && canAccessClass(request.resource.data.classId);
+      allow update: if canAccessClass(resource.data.classId)
+        && request.resource.data.classId == resource.data.classId;
+      allow delete: if canAccessClass(resource.data.classId);
     }
 
     // ========================================
     // Students collection
     // ========================================
     match /students/{studentId} {
-      allow read: if isAuthenticated();
+      allow read: if canAccessClass(resource.data.classId);
       allow create: if isAllowedUser()
         && request.resource.data.keys().hasAll(['classId', 'name'])
-        && request.resource.data.name is string;
-      allow update: if isAllowedUser();
-      allow delete: if isAllowedUser();
+        && request.resource.data.classId is string
+        && request.resource.data.name is string
+        && canAccessClass(request.resource.data.classId);
+      allow update: if canAccessClass(resource.data.classId)
+        && request.resource.data.classId == resource.data.classId;
+      allow delete: if canAccessClass(resource.data.classId);
     }
 
     // ========================================
     // Allowed Users collection
-    // Only authenticated users can read (to check access).
-    // Only existing allowed users can modify the list.
+    // Users may check only their own access record; admins manage the list.
     // ========================================
     match /allowedUsers/{userId} {
-      allow read: if isAuthenticated();
-      allow write: if isAllowedUser();
+      allow get: if isAuthenticated() && (userId.lower() == userEmail() || isAdmin());
+      allow list: if isAdmin();
+      allow write: if isAdmin();
     }
 
     // ========================================
     // Email Log collection
     // ========================================
     match /emailLog/{logId} {
-      allow read: if isAuthenticated();
+      allow read: if isAdmin()
+        || (isAllowedUser() && resource.data.teacherEmail.lower() == userEmail());
       allow create: if isAllowedUser()
-        && request.resource.data.keys().hasAll(['classId', 'homeworkId', 'subject', 'body', 'teacherEmail']);
+        && request.resource.data.keys().hasAll(['classId', 'homeworkId', 'subject', 'body', 'teacherEmail'])
+        && request.resource.data.teacherEmail.lower() == userEmail()
+        && canAccessClass(request.resource.data.classId);
       allow update: if false;
       allow delete: if false;
     }
@@ -76,38 +107,40 @@ service cloud.firestore {
     // Admins collection
     // ========================================
     match /admins/{adminId} {
-      // Any authenticated user can read the admins list
-      allow read: if isAuthenticated();
-      // Only existing admins can manage other admins
-      allow write: if isAuthenticated()
-        && exists(/databases/$(database)/documents/admins/$(request.auth.token.email.lower()));
+      allow get: if isAuthenticated() && (adminId.lower() == userEmail() || isAdmin());
+      allow list: if isAdmin();
+      allow write: if isAdmin();
     }
 
     // ========================================
     // Admin Classes collection (templates)
     // ========================================
     match /adminClasses/{classId} {
-      allow read: if isAuthenticated();
+      allow read: if isAllowedUser();
       // Only existing admins can manage class templates
       allow create: if isAllowedUser()
         && request.resource.data.keys().hasAll(['name', 'createdBy'])
-        && exists(/databases/$(database)/documents/admins/$(request.auth.token.email.lower()));
+        && isAdmin();
       allow update: if isAllowedUser()
-        && exists(/databases/$(database)/documents/admins/$(request.auth.token.email.lower()));
+        && isAdmin();
       allow delete: if isAllowedUser()
-        && exists(/databases/$(database)/documents/admins/$(request.auth.token.email.lower()));
+        && isAdmin();
     }
 
     // ========================================
     // Homework Completion collection
     // ========================================
     match /homeworkCompletion/{completionId} {
-      allow read: if isAuthenticated();
+      allow read: if canAccessClass(resource.data.classId);
       allow create: if isAllowedUser()
         && request.resource.data.keys().hasAll(['homeworkId', 'studentId', 'classId'])
         && request.resource.data.homeworkId is string
-        && request.resource.data.studentId is string;
-      allow delete: if isAllowedUser();
+        && request.resource.data.studentId is string
+        && request.resource.data.classId is string
+        && canAccessClass(request.resource.data.classId)
+        && get(/databases/$(database)/documents/homework/$(request.resource.data.homeworkId)).data.classId == request.resource.data.classId
+        && get(/databases/$(database)/documents/students/$(request.resource.data.studentId)).data.classId == request.resource.data.classId;
+      allow delete: if canAccessClass(resource.data.classId);
       allow update: if false;
     }
 
@@ -115,17 +148,17 @@ service cloud.firestore {
     // Email Templates collection
     // ========================================
     match /emailTemplates/{templateId} {
-      allow read: if isAuthenticated();
+      allow read: if isAllowedUser();
       allow create: if isAllowedUser()
-        && exists(/databases/$(database)/documents/admins/$(request.auth.token.email.lower()))
+        && isAdmin()
         && request.resource.data.keys().hasAll(['name', 'subject', 'body'])
         && request.resource.data.name is string
         && request.resource.data.subject is string
         && request.resource.data.body is string;
       allow update: if isAllowedUser()
-        && exists(/databases/$(database)/documents/admins/$(request.auth.token.email.lower()));
+        && isAdmin();
       allow delete: if isAllowedUser()
-        && exists(/databases/$(database)/documents/admins/$(request.auth.token.email.lower()));
+        && isAdmin();
     }
 
     // ========================================
@@ -136,3 +169,4 @@ service cloud.firestore {
     }
   }
 }
+
